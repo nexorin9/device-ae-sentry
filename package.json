@@ -1,0 +1,35 @@
+{
+  "name": "device-ae-sentry-cli",
+  "version": "1.0.0",
+  "description": "医疗器械不良事件先行预警系统 - TypeScript CLI 管理工具",
+  "main": "dist/index.js",
+  "bin": {
+    "device-ae-sentry": "dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "start": "node dist/index.js",
+    "analyze": "node dist/index.js analyze",
+    "dashboard": "node dist/index.js dashboard",
+    "serve": "node dist/index.js serve"
+  },
+  "keywords": [
+    "medical-device",
+    "adverse-event",
+    "sentinel",
+    "healthcare"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "chalk": "^4.1.2",
+    "commander": "^11.1.0",
+    "figlet": "^1.7.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "@types/figlet": "^1.5.8",
+    "typescript": "^5.3.3"
+  }
+}

@@ -1,0 +1,67 @@
+# 医疗器械不良事件先行预警系统 - 配置文件
+
+# 数据源配置
+data_sources:
+  device_log:
+    path: "data/device_self_test_sample.csv"
+    enabled: true
+  adverse_event:
+    path: "data/adverse_event_sample.csv"
+    enabled: true
+
+# 日期范围过滤（可选，留空表示不限制）
+date_range:
+  start_date: null  # 格式: "2024-01-01"
+  end_date: null    # 格式: "2024-12-31"
+
+# 报警级别阈值
+alarm_thresholds:
+  critical_count_threshold: 5    # CRITICAL 报警次数阈值
+  warning_count_threshold: 20   # WARNING 报警次数阈值
+  correlation_hours: 24          # 关联时间窗口（小时）
+
+# 分析参数
+analysis:
+  time_window_hours: 24         # 分析时间窗口（小时）
+  correlation_threshold: 0.6     # 相关性阈值（0-1）
+  min_leading_hours: 1          # 最小先行时间（小时）
+  max_leading_hours: 72         # 最大先行时间（小时）
+
+# EWMA 控制图参数
+ewma:
+  lambda_: 0.3                  # EWMA 平滑系数（0-1）
+  sigma_multiplier: 3.0        # 控制限倍数
+  target: 0.0                  # 目标值（相对）
+
+# 告警规则
+alert_rules:
+  critical_correlation: 0.7    # CRITICAL 告警相关性阈值
+  warning_correlation: 0.5      # WARNING 告警相关性阈值
+  spc_anomaly_bonus: 0.1        # SPC 异常的告警加分
+
+# 输出配置
+output:
+  format: "json"                # 输出格式: json, csv, excel
+  pretty: true                  # 格式化输出
+  include_descriptions: true    # 包含描述字段
+
+# 通知配置（可选）
+notifications:
+  email:
+    enabled: false
+    smtp_host: "smtp.example.com"
+    smtp_port: 587
+    from_addr: "alerts@example.com"
+    to_addrs:
+      - "admin@example.com"
+  lark:
+    enabled: false
+    webhook_url: ""
+
+# LLM 说明生成（可选）
+llm:
+  enabled: false
+  api_key: ""                   # 从环境变量 OPENAI_API_KEY 读取
+  model: "gpt-4"
+  max_tokens: 500
+  temperature: 0.3

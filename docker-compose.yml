@@ -1,0 +1,23 @@
+version: '3.8'
+
+services:
+  device-ae-sentry:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: device-ae-sentry
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./data:/app/data
+      - ./output:/app/output
+      - ./logs:/app/logs
+    environment:
+      - PYTHONUNBUFFERED=1
+      - NODE_ENV=production
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import sys; sys.exit(0)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3

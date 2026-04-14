@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>医疗器械不良事件先行预警系统 - 仪表盘</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <style>
+        body {
+            background-color: #f5f7fa;
+            font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+        }
+        .dashboard-header {
+            background: linear-gradient(135deg, #1a5276, #2980b9);
+            color: white;
+            padding: 1.5rem 0;
+            margin-bottom: 1.5rem;
+        }
+        .score-card {
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            transition: transform 0.2s;
+        }
+        .score-card:hover {
+            transform: translateY(-2px);
+        }
+        .score-value {
+            font-size: 2.5rem;
+            font-weight: 700;
+        }
+        .score-critical { color: #e74c3c; }
+        .score-warning  { color: #f39c12; }
+        .score-normal   { color: #27ae60; }
+        .alert-critical { background-color: #ffeaea; border-left: 4px solid #e74c3c; }
+        .alert-warning  { background-color: #fff8e6; border-left: 4px solid #f39c12; }
+        .alert-info     { background-color: #eafaf1; border-left: 4px solid #27ae60; }
+        .alert-normal    { background-color: #f8f9fa; border-left: 4px solid #95a5a6; }
+        .chart-container {
+            background: white;
+            border-radius: 12px;
+            padding: 1.25rem;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+        .table-responsive {
+            background: white;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+        .badge-critical { background-color: #e74c3c; }
+        .badge-warning  { background-color: #f39c12; color: #fff; }
+        .badge-info     { background-color: #27ae60; }
+        .badge-normal   { background-color: #95a5a6; }
+        .device-row-high { background-color: #ffeaea !important; }
+        .no-data {
+            text-align: center;
+            color: #95a5a6;
+            padding: 2rem;
+        }
+        .info-card {
+            border: none;
+            border-radius: 12px;
+        }
+    </style>
+</head>
+<body>
+
+<!-- Header -->
+<header class="dashboard-header">
+    <div class="container">
+        <div class="d-flex justify-content-between align-items-center">
+            <div>
+                <h2 class="mb-1"><i class="bi bi-shield-exclamation me-2"></i>医疗器械不良事件先行预警系统</h2>
+                <p class="mb-0 opacity-75">Device Adverse Event Sentry — 设备安全监控仪表盘</p>
+            </div>
+            <div class="text-end">
+                <span class="badge bg-light text-dark fs-6"><i class="bi bi-clock me-1"></i>更新于 {{ update_time }}</span>
+            </div>
+        </div>
+    </div>
+</header>
+
+<div class="container mb-4">
+
+    <!-- Summary Cards Row -->
+    <div class="row g-3 mb-3">
+        <!-- Overall Safety Score -->
+        <div class="col-md-3">
+            <div class="card info-card score-card text-center">
+                <div class="card-body">
+                    <h6 class="text-muted mb-2">设备安全评分</h6>
+                    <div class="score-value {{ score_class }}" id="safetyScore">{{ safety_score }}</div>
+                    <div class="mt-2">
+                        <span class="badge {{ score_badge_class }}">{{ score_label }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- Total Alerts -->
+        <div class="col-md-3">
+            <div class="card info-card score-card text-center">
+                <div class="card-body">
+                    <h6 class="text-muted mb-2">告警总数</h6>
+                    <div class="score-value text-secondary">{{ summary.total_alerts }}</div>
+                    <div class="mt-2">
+                        <span class="badge bg-secondary">{{ summary.total_devices }} 台受监控设备</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- Critical Alerts -->
+        <div class="col-md-3">
+            <div class="card info-card score-card text-center">
+                <div class="card-body">
+                    <h6 class="text-muted mb-2">严重告警</h6>
+                    <div class="score-value score-critical">{{ summary.critical_alerts }}</div>
+                    <div class="mt-2">
+                        <span class="badge badge-critical">CRITICAL</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- Warning Alerts -->
+        <div class="col-md-3">
+            <div class="card info-card score-card text-center">
+                <div class="card-body">
+                    <h6 class="text-muted mb-2">警告告警</h6>
+                    <div class="score-value score-warning">{{ summary.warning_alerts }}</div>
+                    <div class="mt-2">
+                        <span class="badge badge-warning">WARNING</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts Row -->
+    <div class="row g-3 mb-3">
+        <!-- Alert Distribution Pie -->
+        <div class="col-md-4">
+            <div class="chart-container">
+                <h5 class="mb-3"><i class="bi bi-pie-chart me-2"></i>告警类型分布</h5>
+                <canvas id="alertPieChart" height="200"></canvas>
+            </div>
+        </div>
+        <!-- Alert Level Bar -->
+        <div class="col-md-4">
+            <div class="chart-container">
+                <h5 class="mb-3"><i class="bi bi-bar-chart me-2"></i>告警级别统计</h5>
+                <canvas id="alertBarChart" height="200"></canvas>
+            </div>
+        </div>
+        <!-- Top Risk Devices -->
+        <div class="col-md-4">
+            <div class="chart-container">
+                <h5 class="mb-3"><i class="bi bi-exclamation-triangle me-2"></i>高风险设备 TOP5</h5>
+                <div id="topRiskDevices">
+                    {% if top_risk_devices %}
+                    <ul class="list-group list-group-flush">
+                        {% for device in top_risk_devices[:5] %}
+                        <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                            <span><i class="bi bi-diagram-3 me-2"></i>{{ device.device_name }}</span>
+                            <span class="badge bg-danger">{{ device.risk_score | default('N/A') }}</span>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% else %}
+                    <p class="no-data">暂无数据</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Device Safety Ranking Section -->
+    <div class="row mb-3">
+        <div class="col-12">
+            <div class="chart-container">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="mb-0"><i class="bi bi-trophy me-2"></i>设备安全评分排名</h5>
+                    <span class="text-muted small">风险评分越高表示设备与不良事件的关联度越高</span>
+                </div>
+                {% if device_rankings %}
+                <div class="table-responsive">
+                <table class="table table-hover mb-0" id="rankingTable">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width:50px">排名</th>
+                            <th>设备名称</th>
+                            <th>设备编号</th>
+                            <th style="width:180px">风险评分</th>
+                            <th>报警次数</th>
+                            <th>关联事件</th>
+                            <th style="width:160px">近30天报警趋势</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for device in device_rankings %}
+                        <tr class="{% if device.risk_score >= 70 %}device-row-high{% elif device.risk_score >= 40 %}table-warning{% endif %}">
+                            <td>
+                                {% if loop.index == 1 %}
+                                <span class="badge bg-danger">1</span>
+                                {% elif loop.index == 2 %}
+                                <span class="badge bg-warning text-dark">2</span>
+                                {% elif loop.index == 3 %}
+                                <span class="badge bg-secondary">3</span>
+                                {% else %}
+                                <span class="text-muted">{{ loop.index }}</span>
+                                {% endif %}
+                            </td>
+                            <td><i class="bi bi-diagram-3 me-1 text-primary"></i>{{ device.device_name }}</td>
+                            <td><code class="small">{{ device.device_id }}</code></td>
+                            <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    <div class="progress flex-grow-1" style="height:16px;">
+                                        <div class="progress-bar {% if device.risk_score >= 70 %}bg-danger{% elif device.risk_score >= 40 %}bg-warning{% else %}bg-success{% endif %}"
+                                             role="progressbar"
+                                             style="width: {{ device.risk_score }}%"
+                                             aria-valuenow="{{ device.risk_score }}"
+                                             aria-valuemin="0" aria-valuemax="100">
+                                        </div>
+                                    </div>
+                                    <span class="fw-bold {% if device.risk_score >= 70 %}text-danger{% elif device.risk_score >= 40 %}text-warning{% else %}text-success{% endif %}" style="min-width:30px;">
+                                        {{ device.risk_score }}
+                                    </span>
+                                </div>
+                            </td>
+                            <td>
+                                <span class="badge bg-light text-dark border">
+                                    <i class="bi bi-bell me-1"></i>{{ device.alarm_count | default(0) }}
+                                </span>
+                            </td>
+                            <td>
+                                <span class="badge bg-light text-dark border">
+                                    <i class="bi bi-link-45deg me-1"></i>{{ device.correlated_events | default(0) }}
+                                </span>
+                            </td>
+                            <td>
+                                <canvas id="sparkline{{ loop.index }}" height="40" width="150"></canvas>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                </div>
+                {% else %}
+                <p class="no-data"><i class="bi bi-check-circle me-2"></i>暂无设备排名数据</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Alert Table -->
+    <div class="row mb-3">
+        <div class="col-12">
+            <div class="table-responsive">
+                <div class="p-3 border-bottom bg-light d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0"><i class="bi bi-list-ul me-2"></i>告警明细列表</h5>
+                    <div class="d-flex gap-2">
+                        <select id="levelFilter" class="form-select form-select-sm" style="width:auto;">
+                            <option value="">全部级别</option>
+                            <option value="CRITICAL">CRITICAL</option>
+                            <option value="WARNING">WARNING</option>
+                            <option value="INFO">INFO</option>
+                            <option value="NORMAL">NORMAL</option>
+                        </select>
+                        <input type="text" id="searchBox" class="form-control form-control-sm" placeholder="搜索设备/事件...">
+                    </div>
+                </div>
+                <table class="table table-hover mb-0" id="alertTable">
+                    <thead class="table-light">
+                        <tr>
+                            <th>告警级别</th>
+                            <th>设备编号</th>
+                            <th>设备名称</th>
+                            <th>关联事件类型</th>
+                            <th>相关性得分</th>
+                            <th>SPC异常</th>
+                            <th>先行时间</th>
+                            <th>描述</th>
+                            <th>建议措施</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% if alerts %}
+                        {% for alert in alerts %}
+                        <tr class="alert-{{ alert.alert_level | lower }}{% if alert.alert_level == 'CRITICAL' %} device-row-high{% endif %}">
+                            <td><span class="badge badge-{{ alert.alert_level | lower }}">{{ alert.alert_level }}</span></td>
+                            <td><code>{{ alert.device_id }}</code></td>
+                            <td>{{ alert.device_name }}</td>
+                            <td>{{ alert.event_type }}</td>
+                            <td>
+                                <div class="progress" style="height:20px;width:80px;">
+                                    <div class="progress-bar bg-{{ 'danger' if alert.correlation_score > 0.7 else 'warning' if alert.correlation_score > 0.4 else 'success' }}"
+                                         role="progressbar"
+                                         style="width: {{ (alert.correlation_score * 100) | int }}%">
+                                        {{ "%.0f"|format(alert.correlation_score * 100) }}%
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                {% if alert.spc_anomaly %}
+                                <span class="badge bg-danger"><i class="bi bi-exclamation-circle"></i> 是</span>
+                                {% else %}
+                                <span class="badge bg-secondary">否</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if alert.leading_hours %}
+                                {{ alert.leading_hours }} 小时
+                                {% else %}
+                                —
+                                {% endif %}
+                            </td>
+                            <td>{{ alert.description }}</td>
+                            <td>{{ alert.recommendation | default('持续观察') }}</td>
+                        </tr>
+                        {% endfor %}
+                        {% else %}
+                        <tr>
+                            <td colspan="9" class="no-data">
+                                <i class="bi bi-check-circle me-2"></i>暂无告警记录
+                            </td>
+                        </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Device Detail Timeline -->
+    <div class="row mb-3">
+        <div class="col-12">
+            <div class="chart-container">
+                <h5 class="mb-3"><i class="bi bi-clock-history me-2"></i>高风险设备详情时间线</h5>
+                <div id="deviceTimeline">
+                    {% if top_risk_devices %}
+                    <ul class="nav nav-tabs mb-3" id="deviceTab" role="tablist">
+                        {% for device in top_risk_devices[:5] %}
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link {% if loop.first %}active{% endif %}"
+                                    id="device-{{ loop.index }}-tab"
+                                    data-bs-toggle="tab"
+                                    data-bs-target="#device-{{ loop.index }}"
+                                    type="button"
+                                    role="tab">
+                                <i class="bi bi-diagram-3 me-1"></i>{{ device.device_name }}
+                            </button>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    <div class="tab-content" id="deviceTabContent">
+                        {% for device in top_risk_devices[:5] %}
+                        <div class="tab-pane fade {% if loop.first %}show active{% endif %}"
+                             id="device-{{ loop.index }}"
+                             role="tabpanel">
+                            <div class="row">
+                                <div class="col-md-4">
+                                    <p class="mb-1"><strong>设备编号：</strong><code>{{ device.device_id }}</code></p>
+                                    <p class="mb-1"><strong>风险评分：</strong><span class="badge bg-danger">{{ device.risk_score | default('N/A') }}</span></p>
+                                    <p class="mb-1"><strong>报警次数：</strong>{{ device.alarm_count | default(0) }}</p>
+                                    <p class="mb-1"><strong>关联事件数：</strong>{{ device.correlated_events | default(0) }}</p>
+                                </div>
+                                <div class="col-md-8">
+                                    <canvas id="deviceChart{{ loop.index }}" height="100"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <p class="no-data">暂无设备数据</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Correlation Summary -->
+    {% if correlation_summary %}
+    <div class="row mb-3">
+        <div class="col-12">
+            <div class="chart-container">
+                <h5 class="mb-3"><i class="bi bi-graph-up me-2"></i>相关性分析摘要</h5>
+                <div class="row">
+                    <div class="col-md-3">
+                        <p class="mb-1 text-muted">高相关设备数</p>
+                        <h4 class="score-warning">{{ correlation_summary.high_correlation_devices | default(0) }}</h4>
+                    </div>
+                    <div class="col-md-3">
+                        <p class="mb-1 text-muted">中相关设备数</p>
+                        <h4 class="score-normal">{{ correlation_summary.medium_correlation_devices | default(0) }}</h4>
+                    </div>
+                    <div class="col-md-3">
+                        <p class="mb-1 text-muted">低相关设备数</p>
+                        <h4 class="score-normal">{{ correlation_summary.low_correlation_devices | default(0) }}</h4>
+                    </div>
+                    <div class="col-md-3">
+                        <p class="mb-1 text-muted">平均相关性</p>
+                        <h4>{{ "%.2f"|format(correlation_summary.avg_correlation | default(0)) }}</h4>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+</div>
+
+<!-- Bootstrap JS -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    // --- Pie Chart: Alert Distribution ---
+    const pieCtx = document.getElementById('alertPieChart');
+    if (pieCtx) {
+        new Chart(pieCtx, {
+            type: 'doughnut',
+            data: {
+                labels: ['严重告警', '警告告警', '提示告警', '正常'],
+                datasets: [{
+                    data: [
+                        {{ summary.critical_alerts }},
+                        {{ summary.warning_alerts }},
+                        {{ summary.info_alerts }},
+                        {{ summary.total_alerts - summary.critical_alerts - summary.warning_alerts - summary.info_alerts }}
+                    ],
+                    backgroundColor: ['#e74c3c', '#f39c12', '#27ae60', '#95a5a6'],
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: { position: 'bottom' }
+                }
+            }
+        });
+    }
+
+    // --- Bar Chart: Alert Level Stats ---
+    const barCtx = document.getElementById('alertBarChart');
+    if (barCtx) {
+        new Chart(barCtx, {
+            type: 'bar',
+            data: {
+                labels: ['严重(Critical)', '警告(Warning)', '提示(Info)', '正常(Normal)'],
+                datasets: [{
+                    label: '告警数量',
+                    data: [
+                        {{ summary.critical_alerts }},
+                        {{ summary.warning_alerts }},
+                        {{ summary.info_alerts }},
+                        {{ summary.total_alerts - summary.critical_alerts - summary.warning_alerts - summary.info_alerts }}
+                    ],
+                    backgroundColor: ['#e74c3c', '#f39c12', '#27ae60', '#95a5a6']
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { display: false } },
+                scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+            }
+        });
+    }
+
+    // --- Per-device trend charts (inline data from Jinja) ---
+    const deviceRiskData = {{ top_risk_devices | tojson | safe }};
+    deviceRiskData.slice(0, 5).forEach(function(device, idx) {
+        const chartId = 'deviceChart' + (idx + 1);
+        const ctx = document.getElementById(chartId);
+        if (ctx && device.trend_data) {
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: device.trend_data.labels || [],
+                    datasets: [{
+                        label: '报警频率',
+                        data: device.trend_data.alarm_counts || [],
+                        borderColor: '#2980b9',
+                        backgroundColor: 'rgba(41,128,185,0.1)',
+                        fill: true,
+                        tension: 0.3
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { ticks: { maxRotation: 45 } },
+                        y: { beginAtZero: true }
+                    }
+                }
+            });
+        }
+    });
+
+    // --- Ranking Sparkline Charts ---
+    const rankingData = {{ device_rankings | tojson | safe }};
+    rankingData.forEach(function(device, idx) {
+        const sparkId = 'sparkline' + (idx + 1);
+        const sparkCtx = document.getElementById(sparkId);
+        if (sparkCtx && device.trend_data && device.trend_data.alarm_counts && device.trend_data.alarm_counts.length > 0) {
+            const riskScore = device.risk_score || 0;
+            const lineColor = riskScore >= 70 ? '#e74c3c' : riskScore >= 40 ? '#f39c12' : '#27ae60';
+            new Chart(sparkCtx, {
+                type: 'line',
+                data: {
+                    labels: device.trend_data.labels || [],
+                    datasets: [{
+                        data: device.trend_data.alarm_counts || [],
+                        borderColor: lineColor,
+                        backgroundColor: lineColor + '22',
+                        fill: true,
+                        tension: 0.3,
+                        pointRadius: 0,
+                        borderWidth: 1.5
+                    }]
+                },
+                options: {
+                    responsive: false,
+                    animation: false,
+                    plugins: { legend: { display: false }, tooltip: { enabled: false } },
+                    scales: {
+                        x: { display: false },
+                        y: { display: false, beginAtZero: true }
+                    }
+                }
+            });
+        }
+    });
+
+    // --- Table Filter ---
+    document.getElementById('levelFilter').addEventListener('change', function() {
+        const filter = this.value.toUpperCase();
+        const rows = document.querySelectorAll('#alertTable tbody tr');
+        rows.forEach(function(row) {
+            const level = row.querySelector('td:first-child .badge');
+            if (!filter || (level && level.textContent.trim() === filter)) {
+                row.style.display = '';
+            } else {
+                row.style.display = 'none';
+            }
+        });
+    });
+
+    document.getElementById('searchBox').addEventListener('input', function() {
+        const term = this.value.toLowerCase();
+        const rows = document.querySelectorAll('#alertTable tbody tr');
+        rows.forEach(function(row) {
+            const text = row.textContent.toLowerCase();
+            row.style.display = text.includes(term) ? '' : 'none';
+        });
+    });
+</script>
+</body>
+</html>
